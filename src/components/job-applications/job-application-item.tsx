@@ -2,7 +2,16 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { AlarmClock, CalendarDays, ChevronDown, ExternalLink, Pencil, Trash2 } from "lucide-react";
+import {
+  AlarmClock,
+  CalendarDays,
+  ChevronDown,
+  ExternalLink,
+  FileText,
+  Mail,
+  Pencil,
+  Trash2,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,7 +33,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { JobApplicationFormDialog } from "./job-application-form-dialog";
-import { STATUS_BADGE_CLASS, STATUS_LABEL, STATUS_ORDER } from "./status";
+import { APPLICATION_METHOD_LABEL, STATUS_BADGE_CLASS, STATUS_LABEL, STATUS_ORDER } from "./status";
 import { useDeleteJobApplication, useUpdateJobApplication } from "@/hooks/use-job-applications";
 import { extractErrorMessage } from "@/lib/api/client";
 import { cn, formatDate, initials } from "@/lib/utils";
@@ -32,12 +41,12 @@ import type { JobApplication, JobApplicationStatus } from "@/lib/types";
 
 const STATUS_ACCENT: Record<JobApplicationStatus, { bar: string; tile: string }> = {
   NOT_APPLIED: {
-    bar: "bg-zinc-300 dark:bg-zinc-600",
-    tile: "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400",
+    bar: "bg-red-400",
+    tile: "bg-red-100 text-red-600 dark:bg-red-950 dark:text-red-400",
   },
   APPLIED: {
-    bar: "bg-slate-400",
-    tile: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+    bar: "bg-green-400",
+    tile: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-400",
   },
   ASSESSMENT: {
     bar: "bg-amber-400",
@@ -198,6 +207,16 @@ export function JobApplicationItem({ jobApplication }: { jobApplication: JobAppl
               {jobApplication.status === "NOT_APPLIED" ? "Saved" : "Applied"}{" "}
               {formatDate(jobApplication.appliedDate)}
             </span>
+            {jobApplication.applicationMethod && (
+              <span className="inline-flex items-center gap-1 text-muted-foreground">
+                {jobApplication.applicationMethod === "EMAIL" ? (
+                  <Mail className="size-3.5" />
+                ) : (
+                  <FileText className="size-3.5" />
+                )}
+                via {APPLICATION_METHOD_LABEL[jobApplication.applicationMethod]}
+              </span>
+            )}
             {deadline && (
               <span
                 className={cn(

@@ -29,11 +29,18 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { STATUS_LABEL, STATUS_ORDER } from "./status";
+import {
+  APPLICATION_METHOD_LABEL,
+  APPLICATION_METHOD_ORDER,
+  STATUS_LABEL,
+  STATUS_ORDER,
+} from "./status";
 import { useCreateJobApplication, useUpdateJobApplication } from "@/hooks/use-job-applications";
 import { extractErrorMessage } from "@/lib/api/client";
 import { cn } from "@/lib/utils";
 import type { JobApplication } from "@/lib/types";
+
+const NONE = "__none__";
 
 const formSchema = z.object({
   companyName: z.string().min(1, "Company name is required").max(150),
@@ -42,6 +49,7 @@ const formSchema = z.object({
   appliedDate: z.date(),
   deadline: z.date().nullable(),
   status: z.enum(["NOT_APPLIED", "APPLIED", "ASSESSMENT", "INTERVIEW", "OFFER", "REJECTED"]),
+  applicationMethod: z.enum(["EMAIL", "FORM", NONE]),
   description: z.string().max(10000).optional(),
 });
 
@@ -66,6 +74,7 @@ export function JobApplicationFormDialog({
     appliedDate: jobApplication ? new Date(jobApplication.appliedDate) : new Date(),
     deadline: jobApplication?.deadline ? new Date(jobApplication.deadline) : null,
     status: jobApplication?.status ?? "APPLIED",
+    applicationMethod: jobApplication?.applicationMethod ?? NONE,
     description: jobApplication?.description ?? "",
   });
 
@@ -94,6 +103,7 @@ export function JobApplicationFormDialog({
         appliedDate: values.appliedDate.toISOString(),
         deadline: values.deadline ? values.deadline.toISOString() : null,
         status: values.status,
+        applicationMethod: values.applicationMethod === NONE ? null : values.applicationMethod,
         description: values.description || undefined,
       };
       if (isEdit && jobApplication) {
@@ -233,6 +243,29 @@ export function JobApplicationFormDialog({
                     </div>
                   </PopoverContent>
                 </Popover>
+              )}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label>Applied via (optional)</Label>
+            <Controller
+              control={control}
+              name="applicationMethod"
+              render={({ field }) => (
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={NONE}>Not specified</SelectItem>
+                    {APPLICATION_METHOD_ORDER.map((method) => (
+                      <SelectItem key={method} value={method}>
+                        {APPLICATION_METHOD_LABEL[method]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               )}
             />
           </div>

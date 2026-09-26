@@ -539,6 +539,8 @@ export type JobApplicationStatus =
   | "OFFER"
   | "REJECTED";
 
+export type JobApplicationMethod = "EMAIL" | "FORM";
+
 export interface JobApplication {
   id: string;
   companyName: string;
@@ -548,6 +550,8 @@ export interface JobApplication {
   description: string | null;
   status: JobApplicationStatus;
   appliedDate: string;
+  /** How the application was submitted; null when not applicable yet. */
+  applicationMethod: JobApplicationMethod | null;
   /** Application deadline; null means N/A. */
   deadline: string | null;
   userId: string;
@@ -562,6 +566,7 @@ export interface CreateJobApplicationPayload {
   description?: string;
   status?: JobApplicationStatus;
   appliedDate?: string;
+  applicationMethod?: JobApplicationMethod | null;
   deadline?: string | null;
 }
 
