@@ -6,6 +6,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { apiClient, extractErrorMessage } from "@/lib/api/client";
 import { dayKey } from "@/lib/ontik";
 import type { EntryType, Workspace } from "@/lib/ontik";
+import type { ProgressInput } from "@/lib/qa-process";
 
 export const ontikKey = ["ontik"] as const;
 
@@ -30,6 +31,10 @@ export const ontikApi = {
   patchTask: (id: string, body: Record<string, unknown>) => apiClient.patch(`${workspace}/tasks/${id}`, body),
   patchQuestion: (id: string, body: Record<string, unknown>) => apiClient.patch(`${workspace}/questions/${id}`, body),
   saveIdeas: (ideas: string) => apiClient.put(`${workspace}/training-ideas`, { ideas }),
+  saveProcessProgress: (body: ProgressInput) => apiClient.put(`${workspace}/process/progress`, body),
+  patchProcessStep: (id: string, body: Record<string, unknown>) => apiClient.patch(`${workspace}/process/steps/${id}`, body),
+  patchProcessDocument: (file: string, body: { usage?: string[]; note: string | null }) =>
+    apiClient.patch(`${workspace}/process/documents/${encodeURIComponent(file)}`, body),
 };
 
 /** Today's calendar date (yyyy-mm-dd) in the Ontik time zone. */

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -100,7 +100,6 @@ export function RecurringExpenseFormDialog({
   const {
     control,
     register,
-    watch,
     handleSubmit,
     reset,
     formState: { errors },
@@ -116,8 +115,7 @@ export function RecurringExpenseFormDialog({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, recurringExpense, reset]);
 
-  const frequency = watch("frequency");
-  const includeWeekends = watch("includeWeekends");
+  const [frequency, includeWeekends] = useWatch({ control, name: ["frequency", "includeWeekends"] });
   const showWeekendControls = frequency === "DAILY";
 
   const onSubmit = async (values: FormValues) => {

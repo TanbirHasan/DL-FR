@@ -1,3 +1,5 @@
+import type { ProcessFramework } from "./qa-process";
+
 export const ontikNav = [
   { href: "/ontik", label: "Today" },
   { href: "/ontik/people", label: "People" },
@@ -73,6 +75,7 @@ export type Entries = {
 };
 export type EntryType = keyof Entries;
 export type Workspace = { [K in EntryType]: Entries[K][] } & {
+  process: ProcessFramework | null;
   latestNight: { run_at: string } | null;
   latestSuccess: { run_at: string } | null;
 };

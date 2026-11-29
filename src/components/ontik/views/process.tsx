@@ -1,137 +1,134 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { ChevronDown, ClipboardCheck, FolderOpen, ListChecks } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
-import { processRoles } from "@/lib/ontik";
-import type { Step, Workspace } from "@/lib/ontik";
-import { Avatar, Card, Chip, EmptyState, ExternalText, LinkChip, Page, PageHeader, StatusBadge, toneClass } from "../ds";
-import type { Tone } from "../ds";
-import { EntryEditor } from "../forms";
+import { useEffect, useRef, useState } from "react";
+import { ClipboardCheck, Files, FolderTree, GitBranch, ListChecks, Route, Users } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { Workspace } from "@/lib/ontik";
+import type { ProcessFramework } from "@/lib/qa-process";
+import { Card, Chip, EmptyState, Page, PageHeader } from "../ds";
+import { EntryEditor, SelectInput } from "../forms";
+import { LegacyProcess } from "./legacy-process";
+import { ProgressEditor, StepEditor } from "./qa-process/editors";
+import { Journey } from "./qa-process/journey";
+import { DriveMap, Lifecycle, Roles, Rules } from "./qa-process/reference";
+import { DocumentCatalog, TemplatePanel } from "./qa-process/templates";
 
-/** A step is "Ready" once it names an owner, a template, a Drive location and a checklist, and its notes are written. */
-function stepStatus(step: Step): { tone: Tone; text: string; missing: string[] } {
-  const missing: string[] = [];
-  if (!step.template_name) missing.push("template");
-  if (!step.drive_folder) missing.push("Drive folder");
-  if (step.checklist_ids.length === 0) missing.push("checklist");
-  if (!step.notes || /^placeholder/i.test(step.notes)) missing.push("details");
-  return missing.length === 0 ? { tone: "success", text: "Ready", missing } : { tone: "warning", text: "Needs details", missing };
-}
+const purpose = "When a new project starts, we copy the Example Project Drive, then follow these steps from start to finish. Each step has a deliverable, and each deliverable is a template in a known folder, so nothing gets lost.";
+const tabs = [
+  { value: "journey", label: "Journey", icon: Route },
+  { value: "documents", label: "Documents", icon: Files },
+  { value: "drive", label: "Drive map", icon: FolderTree },
+  { value: "flow", label: "Flow", icon: GitBranch },
+  { value: "roles", label: "Roles", icon: Users },
+  { value: "rules", label: "Rules", icon: ListChecks },
+];
 
 export function Process({ data }: { data: Workspace }) {
-  const [role, setRole] = useState("");
-  const [openIds, setOpenIds] = useState<Set<string>>(() => new Set());
-  const steps = useMemo(() => data.process_steps.filter(({ owner_role }) => !role || owner_role === role), [data.process_steps, role]);
-
-  const toggle = (id: string) => setOpenIds((current) => {
-    const next = new Set(current);
-    if (!next.delete(id)) next.add(id);
-    return next;
-  });
-  const allOpen = steps.length > 0 && steps.every(({ id }) => openIds.has(id));
-
+  if (data.process) return <FrameworkPage framework={data.process} data={data} />;
   return (
     <Page>
-      <PageHeader
-        title="QA process flow"
-        subtitle="Each step, who owns it, where its files live and which checklist applies."
-        actions={<EntryEditor type="process_steps" data={data} variant="default" buttonLabel="Add step" />}
-      />
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="group" aria-label="Filter by owner" className="flex flex-wrap gap-2">
-          {["", ...processRoles].map((name) => (
-            <button
-              key={name || "all"}
-              type="button"
-              aria-pressed={role === name}
-              onClick={() => setRole(name)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
-                role === name ? toneClass.accent : "bg-card text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {name || "All owners"}
-            </button>
-          ))}
-        </div>
-        {steps.length > 0 && (
-          <Button variant="ghost" size="sm" onClick={() => setOpenIds(allOpen ? new Set() : new Set(steps.map(({ id }) => id)))}>
-            {allOpen ? "Collapse all" : "Expand all"}
-          </Button>
-        )}
-      </div>
-
-      {steps.length === 0 ? (
-        <EmptyState icon={ClipboardCheck} title="No process steps" message={role ? "No steps are owned by this role." : "Add the first step of the QA process."}
-          action={<EntryEditor type="process_steps" data={data} variant="default" buttonLabel="Add step" />} />
-      ) : (
-        <ol className="space-y-0">
-          {steps.map((step, index) => (
-            <StepRow key={step.id} step={step} data={data} open={openIds.has(step.id)} onToggle={() => toggle(step.id)} last={index === steps.length - 1} />
-          ))}
-        </ol>
-      )}
+      <PageHeader title="QA process flow" subtitle={purpose}
+        actions={<EntryEditor type="process_steps" data={data} buttonLabel="Add step" />} />
+      <EmptyState icon={ClipboardCheck} title="The QA framework has not been loaded"
+        message="Seed the framework to see the milestone journey, the template library and the Drive map." compact />
+      {data.process_steps.length > 0 && <LegacyProcess data={data} />}
     </Page>
   );
 }
 
-function StepRow({ step, data, open, onToggle, last }: { step: Step; data: Workspace; open: boolean; onToggle: () => void; last: boolean }) {
-  const status = stepStatus(step);
-  const panelId = `step-${step.id}`;
-  const needles = [step.template_name, ...step.input_docs].filter((value): value is string => !!value).map((value) => value.toLowerCase());
-  const files = data.documents.filter(({ title }) => needles.some((needle) => title.toLowerCase().includes(needle)));
-  const folderIsLink = !!step.drive_folder && /^https?:\/\//i.test(step.drive_folder);
+function FrameworkPage({ framework, data }: { framework: ProcessFramework; data: Workspace }) {
+  const [tab, setTab] = useState("journey");
+  const [projectId, setProjectId] = useState("");
+  const [openSteps, setOpenSteps] = useState(() => new Set<string>());
+  const [jump, setJump] = useState<{ id: string }>();
+  const [file, setFile] = useState<string | null>(null);
+  const [edit, setEdit] = useState<{ id: string; type: "step" | "progress" }>();
+  const focusFrom = useRef<HTMLElement | null>(null);
+  const project = data.projects.find(({ id }) => id === projectId);
+  const progress = new Map(framework.progress.filter((row) => row.project_id === project?.id).map((row) => [row.step_id, row]));
+  const template = framework.documents.find((doc) => doc.file === file);
+  const selectedStep = framework.steps.find(({ id }) => id === edit?.id);
+
+  useEffect(() => {
+    if (!jump || tab !== "journey") return;
+    const frame = requestAnimationFrame(() => {
+      const button = document.getElementById(`qa-step-${jump.id}`);
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [jump, tab]);
+
+  function jumpToStep(id: string) {
+    setFile(null);
+    setOpenSteps((opened) => new Set(opened).add(id));
+    setTab("journey");
+    setJump({ id });
+  }
+
+  function rememberFocus() {
+    focusFrom.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+  }
+
+  function restoreFocus() {
+    const trigger = focusFrom.current;
+    focusFrom.current = null;
+    requestAnimationFrame(() => trigger?.focus({ preventScroll: true }));
+  }
 
   return (
-    <li className="relative flex gap-4 pb-4 last:pb-0">
-      {!last && <span aria-hidden="true" className="absolute top-11 bottom-0 left-[19px] w-px bg-border" />}
-      <span className={cn("relative z-[1] mt-3 inline-flex size-10 shrink-0 items-center justify-center rounded-full border text-sm font-semibold tabular-nums", toneClass[status.tone])}>
-        {step.step_no}
-      </span>
-      <Card as="div" className="min-w-0 flex-1 p-0">
-        <div className="flex items-start gap-2 p-4">
-          <button type="button" aria-expanded={open} aria-controls={panelId} onClick={onToggle}
-            className="flex min-w-0 flex-1 items-start justify-between gap-3 rounded-lg text-left outline-none focus-visible:ring-2 focus-visible:ring-ring">
-            <span className="min-w-0 space-y-2">
-              <span className="block text-base font-semibold tracking-tight">{step.title}</span>
-              <span className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground"><Avatar name={step.owner_role} size="sm" />{step.owner_role}</span>
-                <StatusBadge value={status.text} tone={status.tone} />
-                {step.checklist_ids.map((id) => <Chip key={id} tone="info" className="tabular-nums"><ListChecks className="size-3" aria-hidden="true" />{id}</Chip>)}
-              </span>
-            </span>
-            <ChevronDown className={cn("mt-1 size-5 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
-            <span className="sr-only">{open ? "Collapse" : "Expand"} step {step.step_no}</span>
-          </button>
-          <EntryEditor type="process_steps" data={data} entry={step} />
-        </div>
-        {open && (
-          <div id={panelId} className="space-y-4 border-t p-4 text-sm">
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div><dt className="text-xs font-medium text-muted-foreground">Inputs</dt><dd className="mt-1">{step.input_docs.length ? step.input_docs.join(", ") : "None listed"}</dd></div>
-              <div><dt className="text-xs font-medium text-muted-foreground">Template</dt><dd className="mt-1">{step.template_name ?? "None"}</dd></div>
-              <div className="sm:col-span-2">
-                <dt className="text-xs font-medium text-muted-foreground">Drive location</dt>
-                <dd className="mt-1">
-                  {!step.drive_folder ? "Not set" : folderIsLink ? <ExternalText href={step.drive_folder}>Open folder</ExternalText>
-                    : <span className="inline-flex items-center gap-1.5"><FolderOpen className="size-4 text-muted-foreground" aria-hidden="true" />{step.drive_folder}</span>}
-                </dd>
-              </div>
-            </dl>
-            {files.length > 0 && (
-              <div>
-                <p className="mb-2 text-xs font-medium text-muted-foreground">Linked files</p>
-                <div className="flex flex-wrap gap-2">{files.map((file) => <LinkChip key={file.id} url={file.url} title={file.title} />)}</div>
-              </div>
-            )}
-            {step.notes && <p className="whitespace-pre-wrap leading-6 text-muted-foreground">{step.notes}</p>}
-            {status.missing.length > 0 && <p className="text-xs text-muted-foreground">Still to add: {status.missing.join(", ")}.</p>}
-          </div>
-        )}
+    <Page>
+      <PageHeader title="QA process flow" subtitle={purpose} meta={<Chip tone="accent">{framework.version}</Chip>} />
+      <Card className="grid gap-3 p-4 sm:grid-cols-[minmax(14rem,20rem)_1fr] sm:items-end">
+        <SelectInput label="Project" value={projectId} onChange={setProjectId} emptyLabel="No project selected"
+          options={data.projects.map(({ id, name }) => ({ value: id, label: name }))} />
+        <p className="pb-1 text-sm text-muted-foreground">
+          {project ? `Tracking ${project.name} across the QA framework.` : "Select a project to track step status and attach delivery evidence."}
+        </p>
       </Card>
-    </li>
+      <Tabs value={tab} onValueChange={setTab} className="min-w-0 gap-5">
+        <TabsList aria-label="QA process views" className="grid h-auto w-full grid-cols-3 gap-1 p-1 sm:grid-cols-6">
+          {tabs.map(({ value, label, icon: Icon }) => <TabsTrigger key={value} value={value} className="h-9 min-w-0 gap-1.5 px-1 text-xs sm:text-sm">
+            <Icon className="shrink-0" aria-hidden="true" /><span>{label}</span>
+          </TabsTrigger>)}
+        </TabsList>
+        <TabsContent value="journey" className="space-y-5">
+          <Journey framework={framework} projectName={project?.name} progress={progress} openSteps={openSteps}
+            onToggle={(id) => setOpenSteps((opened) => {
+              const next = new Set(opened);
+              if (!next.delete(id)) next.add(id);
+              return next;
+            })}
+            onToggleAll={() => setOpenSteps((opened) =>
+              framework.steps.every(({ id }) => opened.has(id)) ? new Set() : new Set(framework.steps.map(({ id }) => id)))}
+            onTemplate={(name) => { rememberFocus(); setFile(name); }}
+            onEditStep={(id) => { rememberFocus(); setEdit({ id, type: "step" }); }}
+            onEditProgress={(id) => { rememberFocus(); setEdit({ id, type: "progress" }); }} />
+          {data.process_steps.length > 0 && (
+            <details className="rounded-xl border bg-card p-4">
+              <summary className="cursor-pointer rounded-sm text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring">Earlier process notes</summary>
+              <div className="mt-4 space-y-4">
+                <EntryEditor type="process_steps" data={data} buttonLabel="Add legacy step" />
+                <LegacyProcess data={data} />
+              </div>
+            </details>
+          )}
+        </TabsContent>
+        <TabsContent value="documents">
+          <DocumentCatalog framework={framework} onOpen={(name) => { rememberFocus(); setFile(name); }} onJump={jumpToStep} />
+        </TabsContent>
+        <TabsContent value="drive"><DriveMap framework={framework} onOpen={(name) => { rememberFocus(); setFile(name); }} /></TabsContent>
+        <TabsContent value="flow"><Lifecycle framework={framework} onJump={jumpToStep} /></TabsContent>
+        <TabsContent value="roles"><Roles framework={framework} onJump={jumpToStep} /></TabsContent>
+        <TabsContent value="rules"><Rules framework={framework} /></TabsContent>
+      </Tabs>
+      {template && <TemplatePanel key={template.file} doc={template}
+        onClose={() => { setFile(null); restoreFocus(); }} onJump={jumpToStep} />}
+      {selectedStep && edit?.type === "step" && <StepEditor step={selectedStep} phases={framework.phases}
+        onClose={() => { setEdit(undefined); restoreFocus(); }} />}
+      {selectedStep && project && edit?.type === "progress" && <ProgressEditor
+        project={project} step={selectedStep} saved={progress.get(selectedStep.id)} people={data.people}
+        onClose={() => { setEdit(undefined); restoreFocus(); }} />}
+    </Page>
   );
 }
