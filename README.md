@@ -38,3 +38,7 @@ Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/bui
 ## Ontik section
 
 Open `/ontik` using your existing Daily Life login. The Vercel frontend uses `NEXT_PUBLIC_API_URL` to forward the automation endpoints to Express. On the Express host, set `INGEST_TOKEN` and `ONTIK_OWNER_USER_ID` for the private workspace. See the backend README for setup, a full ingest example, and curl commands.
+
+### QA Process Flow acceptance tests
+
+Install dependencies in both repositories. Install Playwright's Chromium with `npx playwright install chromium` from `frontend/`, or set `QA_FLOW_BROWSER_PATH` to a local Chromium-based browser. Set `ONTIK_QA_TEST_DATABASE_URL` to a disposable local PostgreSQL database whose name ends in `_test`, then run `npm run test:qa-flow` from `frontend/`. The suite applies migrations and seeds the framework before starting both local servers.

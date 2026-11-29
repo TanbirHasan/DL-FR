@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useForm, Controller } from "react-hook-form";
+import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -81,11 +81,10 @@ export function BillFormDialog({
     register,
     handleSubmit,
     reset,
-    watch,
     formState: { errors },
   } = useForm({ resolver: zodResolver(billSchema), defaultValues: defaults() });
 
-  const isVariable = watch("isVariable");
+  const isVariable = useWatch({ control, name: "isVariable" });
 
   useEffect(() => {
     if (open) reset(defaults());
