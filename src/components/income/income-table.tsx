@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import {
@@ -48,13 +48,15 @@ export function IncomeTable({
   const deleteIncome = useDeleteIncome();
   const [editingIncome, setEditingIncome] = useState<Income | null>(null);
   const [page, setPage] = useState(1);
+  const [previousIncomes, setPreviousIncomes] = useState(incomes);
+
+  if (incomes !== previousIncomes) {
+    setPreviousIncomes(incomes);
+    setPage(1);
+  }
 
   const pageCount = Math.max(1, Math.ceil(incomes.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
-
-  useEffect(() => {
-    setPage(1);
-  }, [incomes]);
 
   const pagedIncomes = incomes.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 

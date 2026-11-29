@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import { ChevronLeft, ChevronRight, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import {
@@ -48,16 +48,15 @@ export function ExpenseTable({
   const deleteExpense = useDeleteExpense();
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [page, setPage] = useState(1);
+  const [previousExpenses, setPreviousExpenses] = useState(expenses);
+
+  if (expenses !== previousExpenses) {
+    setPreviousExpenses(expenses);
+    setPage(1);
+  }
 
   const pageCount = Math.max(1, Math.ceil(expenses.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);
-
-  // Jump back to the first page whenever the underlying list changes (new month,
-  // filters applied). react-query's structural sharing keeps the reference stable
-  // across background refetches, so this doesn't fire on every poll.
-  useEffect(() => {
-    setPage(1);
-  }, [expenses]);
 
   const pagedExpenses = expenses.slice(
     (currentPage - 1) * PAGE_SIZE,
