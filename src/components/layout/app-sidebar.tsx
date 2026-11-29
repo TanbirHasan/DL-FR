@@ -17,6 +17,7 @@ import {
   HeartPulse,
   Briefcase,
   Inbox,
+  ClipboardList,
   LogOut,
 } from "lucide-react";
 import {
@@ -30,12 +31,17 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { NotificationToggle } from "./notification-toggle";
 import { ThemeToggle } from "./theme-toggle";
 import { useAuth } from "@/hooks/use-auth";
 import { initials } from "@/lib/utils";
+import { ontikNav } from "@/lib/ontik";
 
 const NAV_ITEMS = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
@@ -57,6 +63,8 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
   const router = useRouter();
+  const { setOpenMobile } = useSidebar();
+  const inOntik = pathname === "/ontik" || pathname.startsWith("/ontik/");
 
   const handleLogout = async () => {
     await logout();
@@ -93,6 +101,28 @@ export function AppSidebar() {
                   </SidebarMenuItem>
                 );
               })}
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild isActive={inOntik} tooltip="Ontik">
+                  <Link href="/ontik" onClick={() => setOpenMobile(false)}>
+                    <ClipboardList />
+                    <span>Ontik</span>
+                  </Link>
+                </SidebarMenuButton>
+                {inOntik && (
+                  <SidebarMenuSub>
+                    {ontikNav.map(({ href, label }) => (
+                      <SidebarMenuSubItem key={href}>
+                        <SidebarMenuSubButton
+                          asChild
+                          isActive={pathname === href || (href !== "/ontik" && pathname.startsWith(href + "/"))}
+                        >
+                          <Link href={href} onClick={() => setOpenMobile(false)}>{label}</Link>
+                        </SidebarMenuSubButton>
+                      </SidebarMenuSubItem>
+                    ))}
+                  </SidebarMenuSub>
+                )}
+              </SidebarMenuItem>
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
